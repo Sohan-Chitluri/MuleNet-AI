@@ -1,0 +1,18 @@
+# Python
+backend/venv/
+backend/__pycache__/
+backend/ml/__pycache__/
+backend/*.pyc
+backend/sql_app.db
+backend/models/
+
+# Dataset (too large for GitHub)
+DataSet.csv
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# OS
+.DS_Store
+Thumbs.db
