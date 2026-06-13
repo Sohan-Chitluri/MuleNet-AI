@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, ShieldAlert, Activity, Network, UserCircle } from 'lucide-react';
+import { LayoutDashboard, ShieldAlert, Activity, Network, UserCircle, ClipboardList } from 'lucide-react';
 
 const Sidebar = ({ userRole, setUserRole }) => {
   const links = [
@@ -8,6 +8,7 @@ const Sidebar = ({ userRole, setUserRole }) => {
     { to: '/monitor', label: 'Risk Monitor', icon: <ShieldAlert size={20} /> },
     { to: '/graph', label: 'Mule Network', icon: <Network size={20} /> },
     { to: '/model', label: 'AI Health', icon: <Activity size={20} /> },
+    { to: '/audit', label: 'Audit Log', icon: <ClipboardList size={20} /> },
   ];
 
   return (
@@ -19,17 +20,18 @@ const Sidebar = ({ userRole, setUserRole }) => {
             MuleDetect AI
           </h1>
         </div>
-        
+
         <nav className="mt-6">
           <ul className="space-y-2 px-4">
             {links.map((link) => (
               <li key={link.to}>
                 <NavLink
                   to={link.to}
+                  end={link.to === '/'}
                   className={({ isActive }) =>
                     `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
-                      isActive 
-                        ? 'bg-blue-600 text-white shadow-lg' 
+                      isActive
+                        ? 'bg-blue-600 text-white shadow-lg'
                         : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                     }`
                   }
@@ -46,10 +48,10 @@ const Sidebar = ({ userRole, setUserRole }) => {
       <div className="p-4 border-t border-slate-700 space-y-4">
         <div className="bg-slate-800 p-3 rounded-lg border border-slate-700">
           <label className="text-xs text-slate-400 block mb-1 flex items-center gap-1">
-            <UserCircle size={14} /> Active Role Mock
+            <UserCircle size={14} /> Active Role (Demo)
           </label>
-          <select 
-            value={userRole} 
+          <select
+            value={userRole}
             onChange={e => setUserRole(e.target.value)}
             className="w-full bg-slate-900 border border-slate-700 text-white text-sm rounded p-1"
           >
@@ -58,7 +60,7 @@ const Sidebar = ({ userRole, setUserRole }) => {
             <option value="Admin">Admin</option>
           </select>
         </div>
-        
+
         <div className="flex items-center gap-3 px-2">
           <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
           <span className="text-sm text-slate-400">FIU Compliant Feed</span>

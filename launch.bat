@@ -4,7 +4,7 @@ color 0A
 
 echo.
 echo  ===========================================================
-echo   MuleNet AI - Fraud ^& Mule Account Detection System
+echo   MuleNet AI - Fraud and Mule Account Detection System
 echo   Banking Hackathon Edition
 echo  ===========================================================
 echo.

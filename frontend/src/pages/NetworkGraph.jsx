@@ -9,7 +9,7 @@ import ReactFlow, {
   MarkerType
 } from 'reactflow';
 import 'reactflow/dist/style.css';
-import { Network, RefreshCw, AlertCircle, Info } from 'lucide-react';
+import { Network, RefreshCw, AlertCircle, Info, ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const NodeColors = {
@@ -18,12 +18,21 @@ const NodeColors = {
   normal: '#3b82f6',
 };
 
+const RISK_BADGE = {
+  Critical: 'text-red-400 bg-red-400/10 border-red-400/20',
+  High:     'text-orange-400 bg-orange-400/10 border-orange-400/20',
+  Medium:   'text-yellow-400 bg-yellow-400/10 border-yellow-400/20',
+  Low:      'text-green-400 bg-green-400/10 border-green-400/20',
+};
+
 const NetworkGraph = () => {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [loading, setLoading] = useState(true);
   const [noData, setNoData] = useState(false);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(null);           // account_id string
+  const [selectedData, setSelectedData] = useState(null);   // full account object
+  const [selectedLoading, setSelectedLoading] = useState(false);
   const [graphStats, setGraphStats] = useState({ nodes: 0, edges: 0, criticalLinks: 0 });
   const pollingRef = useRef(null);
 
@@ -36,7 +45,6 @@ const NetworkGraph = () => {
         if (!data.nodes || data.nodes.length === 0) {
           setNoData(true);
           setLoading(false);
-          // Poll every 5s if still empty (training might still be running)
           pollingRef.current = setTimeout(loadGraph, 5000);
           return;
         }
@@ -45,7 +53,6 @@ const NetworkGraph = () => {
         const numNodes = data.nodes.length;
         const radius = 280;
 
-        // Track which accounts appear in high-risk edges
         const criticalAccountIds = new Set();
         data.edges.forEach(e => {
           if (e.similarity > 0.9) {
@@ -115,9 +122,23 @@ const NetworkGraph = () => {
   useEffect(() => {
     loadGraph();
     return () => { if (pollingRef.current) clearTimeout(pollingRef.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const onNodeClick = (_, node) => setSelected(node.id);
+  const onNodeClick = (_, node) => {
+    setSelected(node.id);
+    setSelectedData(null);
+    setSelectedLoading(true);
+    axios.get(`http://localhost:8000/api/accounts/${node.id}`)
+      .then(res => {
+        setSelectedData(res.data);
+        setSelectedLoading(false);
+      })
+      .catch(() => {
+        setSelectedData(null);
+        setSelectedLoading(false);
+      });
+  };
 
   return (
     <div className="space-y-6 flex flex-col" style={{ height: 'calc(100vh - 80px)' }}>
@@ -129,7 +150,8 @@ const NetworkGraph = () => {
           </h1>
           <p className="text-slate-400 mt-1 max-w-2xl text-sm">
             Behavioral relationship graph built using <code className="text-blue-400">sklearn.NearestNeighbors</code> (cosine similarity).
-            Accounts sharing similar risk fingerprints are connected — <span className="text-red-400">red/animated = &gt;90% similarity</span>.
+            Accounts sharing similar risk fingerprints are connected —{' '}
+            <span className="text-red-400">red/animated = &gt;90% similarity</span>.
           </p>
         </div>
         <button onClick={loadGraph} className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 px-4 py-2 rounded-lg text-sm transition">
@@ -194,22 +216,63 @@ const NetworkGraph = () => {
           <div className="flex items-center gap-2 text-slate-300"><div className="w-4 h-0.5 bg-slate-500"></div> Behavioral Link</div>
         </div>
 
-        {/* Node detail panel */}
+        {/* Enriched Node detail panel */}
         {selected && (
-          <div className="absolute top-4 right-4 bg-slate-900/95 border border-blue-500/40 p-4 rounded-xl shadow-2xl z-10 w-64">
+          <div className="absolute top-4 right-4 bg-slate-900/95 border border-blue-500/40 p-4 rounded-xl shadow-2xl z-10 w-72">
             <div className="flex justify-between items-start mb-3">
-              <h4 className="text-white font-bold text-sm flex items-center gap-2"><Info size={14} className="text-blue-400" /> Account Details</h4>
-              <button onClick={() => setSelected(null)} className="text-slate-500 hover:text-white text-lg leading-none">×</button>
+              <h4 className="text-white font-bold text-sm flex items-center gap-2">
+                <Info size={14} className="text-blue-400" /> Account Details
+              </h4>
+              <button onClick={() => { setSelected(null); setSelectedData(null); }} className="text-slate-500 hover:text-white text-lg leading-none">×</button>
             </div>
-            <div className="text-slate-400 text-xs space-y-2">
-              <div><span className="text-slate-500">Account ID:</span> <span className="text-white font-mono">{selected}</span></div>
-              <div className="text-slate-500 text-xs">Click to view full investigation →</div>
+
+            <div className="text-xs space-y-2">
+              <div>
+                <span className="text-slate-500">Account ID</span>
+                <div className="text-white font-mono mt-0.5">{selected}</div>
+              </div>
+
+              {selectedLoading && (
+                <div className="text-slate-500 animate-pulse py-2">Loading account data...</div>
+              )}
+
+              {selectedData && !selectedLoading && (
+                <>
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500">Risk Score</span>
+                    <span className="text-white font-bold">{selectedData.risk_score?.toFixed(1)} / 100</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500">Risk Level</span>
+                    <span className={`px-2 py-0.5 rounded border text-xs font-bold ${RISK_BADGE[selectedData.risk_level] || 'text-slate-400'}`}>
+                      {selectedData.risk_level}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500">Status</span>
+                    <span className="text-slate-300">{selectedData.status}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500">AI Suggestion</span>
+                    <span className={selectedData.suggested_action === 'HOLD FOR REVIEW' ? 'text-orange-400' : 'text-green-400'}>
+                      {selectedData.suggested_action}
+                    </span>
+                  </div>
+                  {(selectedData.rule_violations?.length > 0) && (
+                    <div>
+                      <span className="text-slate-500">Rule Flags</span>
+                      <span className="ml-2 text-orange-400 font-bold">{selectedData.rule_violations.length}</span>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
+
             <Link
               to={`/investigate/${selected}`}
-              className="mt-3 block text-center text-xs bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-lg transition"
+              className="mt-3 flex items-center justify-center gap-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-lg transition"
             >
-              Open Investigation
+              Open Investigation <ExternalLink size={12} />
             </Link>
           </div>
         )}
